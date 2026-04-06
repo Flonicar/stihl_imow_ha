@@ -1,0 +1,7 @@
+{
+  "name": "Stihl iMow Legacy",
+  "render_readme": true,
+  "category": "integration",
+  "iot_class": "cloud_polling",
+  "codeowners": ["@Flonicar"]
+}

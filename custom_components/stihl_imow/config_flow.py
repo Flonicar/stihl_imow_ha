@@ -1,0 +1,47 @@
+"""Config Flow fuer STIHL iMOW Legacy."""
+
+from __future__ import annotations
+
+import aiohttp
+import voluptuous as vol
+from homeassistant import config_entries
+from homeassistant.const import CONF_PASSWORD
+
+from .api import ImowLegacyApiClient
+from .const import CONF_EMAIL, DOMAIN
+
+
+class ImowConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+    """Konfigurationsdialog in der HA UI."""
+
+    VERSION = 1
+
+    async def async_step_user(self, user_input: dict | None = None):
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            email = user_input[CONF_EMAIL]
+            password = user_input[CONF_PASSWORD]
+            try:
+                session = aiohttp.ClientSession(
+                    cookie_jar=aiohttp.CookieJar(unsafe=True),
+                    skip_auto_headers={"User-Agent"},
+                )
+                try:
+                    api = ImowLegacyApiClient(session=session, email=email, password=password)
+                    await api.async_login()
+                finally:
+                    await session.close()
+            except Exception:  # noqa: BLE001
+                errors["base"] = "auth"
+            else:
+                await self.async_set_unique_id(email.lower())
+                self._abort_if_unique_id_configured()
+                return self.async_create_entry(title=f"STIHL iMOW ({email})", data=user_input)
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_EMAIL): str,
+                vol.Required(CONF_PASSWORD): str,
+            }
+        )
+        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)

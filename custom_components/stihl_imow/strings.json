@@ -1,0 +1,20 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "STIHL iMOW Login",
+        "description": "Bitte Zugangsdaten fuer die Legacy iMOW API eingeben.",
+        "data": {
+          "email": "E-Mail",
+          "password": "Passwort"
+        }
+      }
+    },
+    "error": {
+      "auth": "Authentifizierung fehlgeschlagen"
+    },
+    "abort": {
+      "already_configured": "Dieses Konto ist bereits konfiguriert"
+    }
+  }
+}
