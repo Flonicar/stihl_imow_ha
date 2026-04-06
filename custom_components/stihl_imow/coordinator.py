@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -12,6 +13,8 @@ from homeassistant.util import dt as dt_util
 
 from .api import ImowLegacyApiClient
 from .const import DEFAULT_POLL_INTERVAL, DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
 
 
 @dataclass
@@ -98,7 +101,9 @@ class ImowDataCoordinator(DataUpdateCoordinator[dict[str, ImowMowerData]]):
 
     async def _async_update_data(self) -> dict[str, ImowMowerData]:
         try:
+            _LOGGER.debug("Coordinator update started")
             mowers = await self.api.async_get_mowers()
+            _LOGGER.debug("Coordinator received %s mower entries", len(mowers))
             result: dict[str, ImowMowerData] = {}
             for mower in mowers:
                 mower_id = str(mower.get("id"))
@@ -118,8 +123,10 @@ class ImowDataCoordinator(DataUpdateCoordinator[dict[str, ImowMowerData]]):
                     external_id=_as_str(merged.get("externalId")),
                     raw=merged,
                 )
+            _LOGGER.debug("Coordinator update finished with %s mapped mowers", len(result))
             return result
         except Exception as err:  # noqa: BLE001
+            _LOGGER.exception("Coordinator update failed")
             raise UpdateFailed(f"Fehler beim Laden der iMOW Daten: {err}") from err
 
 

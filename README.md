@@ -1,7 +1,7 @@
 # Stihl iMow Legacy für Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
-![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)
+![Version](https://img.shields.io/badge/version-1.0.1-blue.svg)
 [![Community Forum](https://img.shields.io/badge/community-forum-brightgreen.svg)](https://community.home-assistant.io/)
 
 Eine Home Assistant Integration für ältere Stihl iMow Mähroboter (RMI 422 PC, 522 C, 632 C, 652 PC), basierend auf der bewährten Logik des ioBroker.imow Adapters.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from html.parser import HTMLParser
 from typing import Any
@@ -11,6 +12,8 @@ import aiohttp
 from aiohttp.client_exceptions import ClientResponseError
 
 from .const import API_BASE_URL, LEGACY_HEADERS, LOGIN_HEADERS, OAUTH_AUTHENTICATE_URL, OAUTH_AUTHORIZATION_URL
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class _HiddenInputParser(HTMLParser):
@@ -60,15 +63,19 @@ class ImowLegacyApiClient:
 
     async def async_login(self) -> None:
         """Fuehrt den alten OAuth-Form-Login (implicit flow) aus."""
+        _LOGGER.debug("Starting legacy iMOW login flow for %s", self._email)
         # Schritt 1: Auth-Seite laden (entweder HTML-Form oder direkte Redirect-Location).
         auth_location = await self._try_get_redirect_location(OAUTH_AUTHORIZATION_URL, headers=LOGIN_HEADERS)
         if auth_location:
+            _LOGGER.debug("Authorization redirect received directly")
             token = self._extract_access_token(auth_location)
             if token:
                 self._access_token = token
+                _LOGGER.debug("Login successful via direct redirect token")
                 return
 
         async with self._session.get(OAUTH_AUTHORIZATION_URL, headers=LOGIN_HEADERS) as resp:
+            _LOGGER.debug("Authorization form request returned status %s", resp.status)
             resp.raise_for_status()
             body = await resp.text()
 
@@ -101,20 +108,26 @@ class ImowLegacyApiClient:
         }
         location = await self._try_post_redirect_location(OAUTH_AUTHENTICATE_URL, data=form, headers=post_headers)
         if not location:
+            _LOGGER.error("Login failed: no redirect location after authenticate POST")
             raise RuntimeError("Login fehlgeschlagen: Keine Redirect-Location mit Token erhalten")
 
         token = self._extract_access_token(location)
         if not token:
+            _LOGGER.error("Login failed: redirect present but access token missing")
             raise RuntimeError("Login fehlgeschlagen: access_token nicht gefunden")
         self._access_token = token
+        _LOGGER.debug("Login successful via form authenticate flow")
 
     async def async_get_mowers(self) -> list[dict[str, Any]]:
         """Liefert die Mower-Liste."""
         await self._ensure_login()
         async with self._session.get(f"{API_BASE_URL}/mowers/", headers=self.auth_headers) as resp:
+            _LOGGER.debug("GET /mowers/ returned status %s", resp.status)
             if resp.status == 401:
+                _LOGGER.warning("GET /mowers/ returned 401, trying re-login")
                 await self.async_login()
                 async with self._session.get(f"{API_BASE_URL}/mowers/", headers=self.auth_headers) as retry_resp:
+                    _LOGGER.debug("Retry GET /mowers/ returned status %s", retry_resp.status)
                     retry_resp.raise_for_status()
                     data = await retry_resp.json()
             else:
@@ -129,9 +142,12 @@ class ImowLegacyApiClient:
         await self._ensure_login()
         url = f"{API_BASE_URL}/mowers/{mower_id}/"
         async with self._session.get(url, headers=self.auth_headers) as resp:
+            _LOGGER.debug("GET /mowers/%s returned status %s", mower_id, resp.status)
             if resp.status == 401:
+                _LOGGER.warning("GET /mowers/%s returned 401, trying re-login", mower_id)
                 await self.async_login()
                 async with self._session.get(url, headers=self.auth_headers) as retry_resp:
+                    _LOGGER.debug("Retry GET /mowers/%s returned status %s", mower_id, retry_resp.status)
                     retry_resp.raise_for_status()
                     return await retry_resp.json()
             resp.raise_for_status()
@@ -154,15 +170,19 @@ class ImowLegacyApiClient:
 
         url = f"{API_BASE_URL}/mower-actions/"
         async with self._session.post(url, headers=self.auth_headers, json=payload) as resp:
+            _LOGGER.debug("POST /mower-actions/ (%s) returned status %s", action_name, resp.status)
             if resp.status == 401:
+                _LOGGER.warning("POST /mower-actions/ returned 401, trying re-login")
                 await self.async_login()
                 async with self._session.post(url, headers=self.auth_headers, json=payload) as retry_resp:
+                    _LOGGER.debug("Retry POST /mower-actions/ returned status %s", retry_resp.status)
                     retry_resp.raise_for_status()
                     return
             resp.raise_for_status()
 
     async def _ensure_login(self) -> None:
         if not self._access_token:
+            _LOGGER.debug("No access token present, triggering login")
             await self.async_login()
 
     async def _try_get_redirect_location(

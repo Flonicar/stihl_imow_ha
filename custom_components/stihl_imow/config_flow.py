@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
@@ -9,6 +11,8 @@ from homeassistant.const import CONF_PASSWORD
 
 from .api import ImowLegacyApiClient
 from .const import CONF_EMAIL, DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class ImowConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -32,8 +36,10 @@ class ImowConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 finally:
                     await session.close()
             except Exception:  # noqa: BLE001
+                _LOGGER.exception("Config flow auth test failed for %s", email)
                 errors["base"] = "auth"
             else:
+                _LOGGER.debug("Config flow auth test successful for %s", email)
                 await self.async_set_unique_id(email.lower())
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(title=f"STIHL iMOW ({email})", data=user_input)
