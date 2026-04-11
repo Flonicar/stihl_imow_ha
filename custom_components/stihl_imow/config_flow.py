@@ -34,7 +34,7 @@ class ImowConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(
         config_entry: config_entries.ConfigEntry,
     ) -> ImowOptionsFlow:
-        return ImowOptionsFlow(config_entry)
+        return ImowOptionsFlow()
 
     async def async_step_user(self, user_input: dict | None = None):
         errors: dict[str, str] = {}
@@ -71,9 +71,6 @@ class ImowConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 class ImowOptionsFlow(config_entries.OptionsFlow):
     """Optionen: Abfrageintervall (wie ioBroker config.interval in Minuten)."""
-
-    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
-        self.config_entry = config_entry
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None

@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.1.4] - 2026-04-11
+- **Optionen / HA 2026.4+:** Options-Flow setzt `config_entry` nicht mehr manuell (read-only Property). Behebt HTTP 500 beim Oeffnen von **Integration konfigurieren** (`AttributeError: property 'config_entry' ... has no setter`).
+
 ## [1.1.3] - 2026-04-11
 - **Optionen:** Abfrageintervall in Minuten konfigurierbar (wie ioBroker `interval`, Minimum 0.5, Maximum 1440). Einstellungen: Integration **STIHL iMOW** → **Konfigurieren**. Nach Speichern wird die Integration neu geladen.
 
