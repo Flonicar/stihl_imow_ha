@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import logging
 
-import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_PASSWORD
 
-from .api import ImowLegacyApiClient, ImowLegacyNetworkError
+from .api import ImowLegacyApiClient, ImowLegacyNetworkError, create_imow_client_session
 from .const import CONF_EMAIL, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -26,10 +25,7 @@ class ImowConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             email = user_input[CONF_EMAIL]
             password = user_input[CONF_PASSWORD]
             try:
-                session = aiohttp.ClientSession(
-                    cookie_jar=aiohttp.CookieJar(unsafe=True),
-                    skip_auto_headers={"User-Agent"},
-                )
+                session = create_imow_client_session()
                 try:
                     api = ImowLegacyApiClient(session=session, email=email, password=password)
                     await api.async_login()

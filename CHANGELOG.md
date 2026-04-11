@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.5] - 2026-04-06
+- OAuth: Wenn `/authorization/` mit 302 auf die Login-Seite antwortet, wird die Formular-HTML jetzt von dieser `Location`-URL geladen (wie ein einzelner Axios-GET im ioBroker-Adapter), statt einen zweiten Request erneut von `/authorization/` zu starten.
+
+## [1.0.4] - 2026-04-06
+- `aiohttp.ClientSession` nutzt optional `TCPConnector` mit `ThreadedResolver` (libc-`getaddrinfo` im Thread) statt des Standard-`AsyncResolver` (aiodns). Das kann DNS-Timeouts in Home Assistant mit AdGuard, Pi-hole oder langsamen Upstreams vermeiden.
+
 ## [1.0.3] - 2026-04-06
 - DNS-/Verbindungsfehler zu `oauth2.imow.stihl.com` werden als eigene Meldung im Config Flow angezeigt (`cannot_connect`); `ClientConnectorError` wird beim Redirect-Folgen nicht mehr verschluckt.
 

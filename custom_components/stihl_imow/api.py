@@ -20,6 +20,26 @@ from .const import API_BASE_URL, LEGACY_HEADERS, LOGIN_HEADERS, OAUTH_AUTHENTICA
 
 _LOGGER = logging.getLogger(__name__)
 
+try:
+    from aiohttp.resolver import ThreadedResolver
+except ImportError:
+    ThreadedResolver = None
+
+
+def create_imow_client_session() -> aiohttp.ClientSession:
+    """Erzeugt die fuer Stihl-OAuth/API genutzte aiohttp-Session.
+
+    Nutzt ThreadedResolver (socket.getaddrinfo im Executor) statt aiodns, was in HA
+    bei langsamen oder problematischen DNS-Upstreams oft zuverlaessiger ist.
+    """
+    kwargs: dict[str, Any] = {
+        "cookie_jar": aiohttp.CookieJar(unsafe=True),
+        "skip_auto_headers": {"User-Agent"},
+    }
+    if ThreadedResolver is not None:
+        kwargs["connector"] = aiohttp.TCPConnector(resolver=ThreadedResolver())
+    return aiohttp.ClientSession(**kwargs)
+
 
 class ImowLegacyNetworkError(Exception):
     """DNS oder TCP/TLS zu oauth2.imow.stihl.com bzw. API-Host fehlgeschlagen."""
@@ -99,7 +119,18 @@ class ImowLegacyApiClient:
                 _LOGGER.debug("Login successful via direct redirect token")
                 return
 
-        async with self._session.get(OAUTH_AUTHORIZATION_URL, headers=LOGIN_HEADERS) as resp:
+        # Wie ioBroker: Nach 302 zur Login-Seite dieselbe URL laden, nicht erneut /authorization/
+        # (zweiter Request von /authorization/ kann Session/Cookies anders setzen als ein gefolgter GET).
+        if auth_location:
+            form_fetch_url = self._normalize_redirect_url(auth_location)
+            parsed = urlparse(form_fetch_url)
+            if parsed.scheme not in ("http", "https"):
+                form_fetch_url = OAUTH_AUTHORIZATION_URL
+        else:
+            form_fetch_url = OAUTH_AUTHORIZATION_URL
+
+        _LOGGER.debug("Loading login form from %s", form_fetch_url.split("?", 1)[0])
+        async with self._session.get(form_fetch_url, headers=LOGIN_HEADERS) as resp:
             _LOGGER.debug("Authorization form request returned status %s", resp.status)
             resp.raise_for_status()
             body = await resp.text()

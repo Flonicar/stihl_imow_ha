@@ -13,7 +13,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 
-from .api import ImowLegacyApiClient
+from .api import ImowLegacyApiClient, create_imow_client_session
 from .const import CONF_EMAIL, DOMAIN, PLATFORMS
 from .coordinator import ImowDataCoordinator
 
@@ -36,10 +36,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Setzt den Config Entry auf."""
-    session = aiohttp.ClientSession(
-        cookie_jar=aiohttp.CookieJar(unsafe=True),
-        skip_auto_headers={"User-Agent"},
-    )
+    session = create_imow_client_session()
     api = ImowLegacyApiClient(
         session=session,
         email=entry.data[CONF_EMAIL],
