@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.vacuum import StateVacuumEntity, VacuumEntityFeature
+from homeassistant.components.vacuum import (
+    StateVacuumEntity,
+    VacuumActivity,
+    VacuumEntityFeature,
+)
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_DOCKED, STATE_IDLE, STATE_RETURNING
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -66,13 +69,16 @@ class ImowVacuumEntity(CoordinatorEntity[ImowDataCoordinator], StateVacuumEntity
         return self._mower_id in self.coordinator.data
 
     @property
-    def state(self) -> str | None:
+    def activity(self) -> VacuumActivity | None:
+        """HA 2026.4+: Zustand ueber VacuumActivity statt STATE_* aus homeassistant.const."""
         status = (self._mower.status_text or "").lower()
         if "dock" in status:
-            return STATE_DOCKED
+            return VacuumActivity.DOCKED
         if "return" in status or "home" in status:
-            return STATE_RETURNING
-        return STATE_IDLE
+            return VacuumActivity.RETURNING
+        if any(x in status for x in ("mow", "cut", "mähen", "maehen", "edge")):
+            return VacuumActivity.CLEANING
+        return VacuumActivity.IDLE
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

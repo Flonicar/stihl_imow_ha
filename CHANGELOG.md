@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.0.6] - 2026-04-11
+- Kompatibilitaet Home Assistant 2026.4+: `vacuum` nutzt `VacuumActivity` statt entfernter Konstanten `STATE_DOCKED` / `STATE_IDLE` / `STATE_RETURNING` aus `homeassistant.const`. Zusaetzlich Heuristik fuer Maehvorgang (`cleaning`).
+
 ## [1.0.5] - 2026-04-06
 - OAuth: Wenn `/authorization/` mit 302 auf die Login-Seite antwortet, wird die Formular-HTML jetzt von dieser `Location`-URL geladen (wie ein einzelner Axios-GET im ioBroker-Adapter), statt einen zweiten Request erneut von `/authorization/` zu starten.
 
