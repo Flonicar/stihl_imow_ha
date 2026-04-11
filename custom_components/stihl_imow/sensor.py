@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Callable
+from typing import Any, Callable
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -19,13 +19,25 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import ImowRuntimeData
-from .const import DOMAIN
+from .const import DOMAIN, RAW_JSON_MAX_ATTRIBUTE_CHARS
 from .coordinator import ImowDataCoordinator, ImowMowerData
+
+
+def _raw_json_attributes(mower: ImowMowerData) -> dict[str, Any]:
+    text = mower.raw_json_text()
+    if len(text) <= RAW_JSON_MAX_ATTRIBUTE_CHARS:
+        return {"raw_json": text}
+    return {
+        "raw_json": text[:RAW_JSON_MAX_ATTRIBUTE_CHARS],
+        "raw_json_truncated": True,
+        "raw_json_total_chars": len(text),
+    }
 
 
 @dataclass(frozen=True, kw_only=True)
 class ImowSensorDescription(SensorEntityDescription):
     value_fn: Callable[[ImowMowerData], str | int | datetime | None]
+    attributes_fn: Callable[[ImowMowerData], dict[str, Any]] | None = None
 
 
 SENSOR_TYPES: tuple[ImowSensorDescription, ...] = (
@@ -54,6 +66,16 @@ SENSOR_TYPES: tuple[ImowSensorDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
         value_fn=lambda mower: mower.next_mowing_time,
         entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    ImowSensorDescription(
+        key="raw_json",
+        name="Rohdaten JSON",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        icon="mdi:code-json",
+        native_unit_of_measurement="Zeichen",
+        value_fn=lambda mower: len(mower.raw_json_text()),
+        attributes_fn=_raw_json_attributes,
     ),
 )
 
@@ -99,6 +121,13 @@ class ImowSensorEntity(CoordinatorEntity[ImowDataCoordinator], SensorEntity):
     @property
     def native_value(self):
         return self.entity_description.value_fn(self._mower)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        fn = self.entity_description.attributes_fn
+        if fn is not None:
+            return fn(self._mower)
+        return {}
 
     @property
     def device_info(self) -> DeviceInfo:

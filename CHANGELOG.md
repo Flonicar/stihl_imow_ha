@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.1.1] - 2026-04-11
+- Diagnose-Sensor **Rohdaten JSON** (standardmaessig deaktiviert): Zustand = Laenge des Payloads in Zeichen; Attribut `raw_json` = merged API-JSON wie ioBroker `.{id}.json`. Sehr lange Antworten werden gekappt (`raw_json_truncated`, `raw_json_total_chars`).
+
 ## [1.1.0] - 2026-04-11
 - **Breaking:** Steuer-Entity wechselt von `vacuum` auf `lawn_mower` (korrekte Geraeteklasse in Home Assistant). Alte `vacuum.*`-Entitaeten ggf. manuell loeschen; Automatisierungen auf `lawn_mower.*` und Dienste `lawn_mower.start_mowing` / `lawn_mower.dock` umstellen.
 - **Datenpfade Legacy-API:** Batterie aus `status.chargeLevel`, Status aus `status.mainState` / `status.extraStatus` (Fehler) bzw. Kurztexte wie im ioBroker-/imow-webapi-Umfeld; GPS aus `coordinateLatitude` / `coordinateLongitude`. Behebt zuvor leere Sensoren.

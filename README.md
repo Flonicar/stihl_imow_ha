@@ -1,7 +1,7 @@
 # Stihl iMow Legacy für Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
-![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)
+![Version](https://img.shields.io/badge/version-1.1.1-blue.svg)
 [![Community Forum](https://img.shields.io/badge/community-forum-brightgreen.svg)](https://community.home-assistant.io/)
 
 Eine Home Assistant Integration für ältere Stihl iMow Mähroboter (RMI 422 PC, 522 C, 632 C, 652 PC), basierend auf der bewährten Logik des ioBroker.imow Adapters.
@@ -59,3 +59,4 @@ Log-Muster erkennen:
 - Legacy-Login: `oauth2.imow.stihl.com` (nicht myiMow)
 - HTTP-Client: `aiohttp` (asynchron)
 - Rohdaten wie im [ioBroker.imow](https://github.com/TA2k/ioBroker.imow): `GET /mowers/` (Liste), `GET /mowers/{id}/` (Detail). Wichtige Felder im Detail u. a. `status.chargeLevel`, `status.mainState`, `status.extraStatus` (Fehlerdetail), `status.online`, `status.lastSeenDate`, `coordinateLatitude`, `coordinateLongitude`, `externalId`, `smartLogic`, … — ioBroker legt das volle JSON flach ab (`json2iob`); diese Integration mappt die wichtigsten Werte auf HA-Entities.
+- Optional: Diagnose-Sensor **Rohdaten JSON** (unter *Entitaeten* aktivieren) mit Attribut `raw_json` = gleiches merged JSON wie ioBroker `.{id}.json`.

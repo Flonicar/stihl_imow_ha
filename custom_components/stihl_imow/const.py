@@ -4,6 +4,9 @@ from datetime import timedelta
 
 DOMAIN = "stihl_imow"
 
+# Maximale Laenge des JSON-Strings im Attribut raw_json (Recorder/WebSocket-Grenzen).
+RAW_JSON_MAX_ATTRIBUTE_CHARS = 28000
+
 PLATFORMS = ["sensor", "lawn_mower", "device_tracker"]
 
 # Hauptzustaende status["mainState"] (Legacy), Kurztexte wie im STIHL-/imow-webapi-Kontext.

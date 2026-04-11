@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from dataclasses import dataclass
 from datetime import datetime
@@ -25,6 +26,10 @@ class ImowMowerData:
     name: str
     external_id: str | None
     raw: dict[str, Any]
+
+    def raw_json_text(self) -> str:
+        """Gleiches Merged-JSON wie ioBroker-Objekt .json (Liste + Detail GET)."""
+        return json.dumps(self.raw, ensure_ascii=False, default=str)
 
     @property
     def battery_level(self) -> int | None:
