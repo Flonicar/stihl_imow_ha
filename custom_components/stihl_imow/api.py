@@ -119,18 +119,11 @@ class ImowLegacyApiClient:
                 _LOGGER.debug("Login successful via direct redirect token")
                 return
 
-        # Wie ioBroker: Nach 302 zur Login-Seite dieselbe URL laden, nicht erneut /authorization/
-        # (zweiter Request von /authorization/ kann Session/Cookies anders setzen als ein gefolgter GET).
-        if auth_location:
-            form_fetch_url = self._normalize_redirect_url(auth_location)
-            parsed = urlparse(form_fetch_url)
-            if parsed.scheme not in ("http", "https"):
-                form_fetch_url = OAUTH_AUTHORIZATION_URL
-        else:
-            form_fetch_url = OAUTH_AUTHORIZATION_URL
-
-        _LOGGER.debug("Loading login form from %s", form_fetch_url.split("?", 1)[0])
-        async with self._session.get(form_fetch_url, headers=LOGIN_HEADERS) as resp:
+        # Immer von /authorization/ starten (mit Redirect-Follow), damit authorizationRedirectUrl
+        # und client_id im Server-Kontext stehen. Nur /authentication/ ohne Query liefert sonst nach
+        # dem POST u.a. "unauthorized_client: Invalid client id" (v1.0.5-Regression bei minimalem 302).
+        _LOGGER.debug("Loading login form via authorization URL (redirect follow)")
+        async with self._session.get(OAUTH_AUTHORIZATION_URL, headers=LOGIN_HEADERS) as resp:
             _LOGGER.debug("Authorization form request returned status %s", resp.status)
             resp.raise_for_status()
             body = await resp.text()

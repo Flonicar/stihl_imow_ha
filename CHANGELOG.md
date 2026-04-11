@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.0.7] - 2026-04-11
+- OAuth: Login-Formular wird wieder immer ueber `GET /authorization/` mit Redirect-Follow geladen (wie vor v1.0.5). Wenn der erste 302 nur auf `/authentication/` ohne `authorizationRedirectUrl` zeigt, fehlte der Client-Kontext und STIHL antwortete nach dem POST mit `unauthorized_client: Invalid client id`.
+
 ## [1.0.6] - 2026-04-11
 - Kompatibilitaet Home Assistant 2026.4+: `vacuum` nutzt `VacuumActivity` statt entfernter Konstanten `STATE_DOCKED` / `STATE_IDLE` / `STATE_RETURNING` aus `homeassistant.const`. Zusaetzlich Heuristik fuer Maehvorgang (`cleaning`).
 
