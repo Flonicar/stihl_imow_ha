@@ -9,11 +9,20 @@ from typing import Any
 from urllib.parse import parse_qs, urljoin, urlparse, unquote
 
 import aiohttp
-from aiohttp.client_exceptions import ClientError, ClientResponseError
+from aiohttp.client_exceptions import (
+    ClientConnectorDNSError,
+    ClientConnectorError,
+    ClientError,
+    ClientResponseError,
+)
 
 from .const import API_BASE_URL, LEGACY_HEADERS, LOGIN_HEADERS, OAUTH_AUTHENTICATE_URL, OAUTH_AUTHORIZATION_URL
 
 _LOGGER = logging.getLogger(__name__)
+
+
+class ImowLegacyNetworkError(Exception):
+    """DNS oder TCP/TLS zu oauth2.imow.stihl.com bzw. API-Host fehlgeschlagen."""
 
 
 class _HiddenInputParser(HTMLParser):
@@ -64,6 +73,22 @@ class ImowLegacyApiClient:
     async def async_login(self) -> None:
         """Fuehrt den alten OAuth-Form-Login (implicit flow) aus."""
         _LOGGER.debug("Starting legacy iMOW login flow for %s", self._email)
+        try:
+            await self._async_login_impl()
+        except ClientConnectorDNSError as exc:
+            _LOGGER.warning("Stihl OAuth DNS failed: %s", exc)
+            raise ImowLegacyNetworkError(
+                "DNS-Zeitueberschreitung oder kein Eintrag fuer oauth2.imow.stihl.com. "
+                "Bitte DNS und Netzwerk von Home Assistant pruefen (z. B. Router, AdGuard, Pi-hole)."
+            ) from exc
+        except ClientConnectorError as exc:
+            _LOGGER.warning("Stihl OAuth connection failed: %s", exc)
+            raise ImowLegacyNetworkError(
+                "Keine Verbindung zu oauth2.imow.stihl.com. Bitte Internet, Firewall und DNS pruefen."
+            ) from exc
+
+    async def _async_login_impl(self) -> None:
+        """Interner Login ohne Netzwerk-Mapping (fuer klar getrennte Fehlermeldungen)."""
         # Schritt 1: Auth-Seite laden (entweder HTML-Form oder direkte Redirect-Location).
         auth_location = await self._try_get_redirect_location(OAUTH_AUTHORIZATION_URL, headers=LOGIN_HEADERS)
         if auth_location:
@@ -276,7 +301,12 @@ class ImowLegacyApiClient:
                             url = self._normalize_redirect_url(meta)
                             continue
                     resp.raise_for_status()
-            except (ClientResponseError, ClientError) as exc:
+            except ClientConnectorError:
+                raise
+            except ClientResponseError as exc:
+                _LOGGER.debug("Redirect follow HTTP error: %s", exc)
+                break
+            except ClientError as exc:
                 _LOGGER.debug("Redirect follow request failed: %s", exc)
                 break
 

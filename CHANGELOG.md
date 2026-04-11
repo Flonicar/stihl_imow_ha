@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.0.3] - 2026-04-06
+- DNS-/Verbindungsfehler zu `oauth2.imow.stihl.com` werden als eigene Meldung im Config Flow angezeigt (`cannot_connect`); `ClientConnectorError` wird beim Redirect-Folgen nicht mehr verschluckt.
+
 ## [1.0.2] - 2026-04-06
 - OAuth-Login: Redirect-Kette nach dem Formular-POST manuell verfolgen (relative `Location`, Zwischen-Redirects, Meta-Refresh), bis `access_token` im Fragment oder in der Query steht; OAuth-Fehler aus der URL werden geloggt.
 

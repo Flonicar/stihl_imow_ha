@@ -9,7 +9,7 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_PASSWORD
 
-from .api import ImowLegacyApiClient
+from .api import ImowLegacyApiClient, ImowLegacyNetworkError
 from .const import CONF_EMAIL, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -35,6 +35,9 @@ class ImowConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     await api.async_login()
                 finally:
                     await session.close()
+            except ImowLegacyNetworkError:
+                _LOGGER.warning("Config flow: Netzwerk/DNS zu Stihl fehlgeschlagen fuer %s", email)
+                errors["base"] = "cannot_connect"
             except Exception:  # noqa: BLE001
                 _LOGGER.exception("Config flow auth test failed for %s", email)
                 errors["base"] = "auth"
