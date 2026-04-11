@@ -12,12 +12,29 @@ import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 
 from .api import ImowLegacyApiClient, create_imow_client_session
 from .const import CONF_EMAIL, DOMAIN, PLATFORMS
 from .coordinator import ImowDataCoordinator
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _purge_legacy_vacuum_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Alte vacuum-Plattform (vor v1.1.0) aus der Entity-Registry entfernen."""
+    ent_reg = er.async_get(hass)
+    for entity in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
+        if entity.domain != "vacuum":
+            continue
+        uid = entity.unique_id or ""
+        if entity.platform != DOMAIN and not uid.endswith("_vacuum"):
+            continue
+        _LOGGER.info(
+            "Entferne veraltete Vacuum-Entity %s (ersetzt durch lawn_mower)",
+            entity.entity_id,
+        )
+        ent_reg.async_remove(entity.entity_id)
 
 
 @dataclass
@@ -56,6 +73,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     runtime = ImowRuntimeData(api=api, coordinator=coordinator, session=session)
     hass.data[DOMAIN][entry.entry_id] = runtime
+
+    _purge_legacy_vacuum_entities(hass, entry)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
