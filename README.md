@@ -1,30 +1,84 @@
 # Stihl iMow Legacy für Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
-![Version](https://img.shields.io/badge/version-1.1.3-blue.svg)
+![Version](https://img.shields.io/badge/version-1.1.4-blue.svg)
 [![Community Forum](https://img.shields.io/badge/community-forum-brightgreen.svg)](https://community.home-assistant.io/)
 
-Eine Home Assistant Integration für ältere Stihl iMow Mähroboter (RMI 422 PC, 522 C, 632 C, 652 PC), basierend auf der bewährten Logik des ioBroker.imow Adapters.
+Home-Assistant-Integration für ältere Stihl-iMow-Mähroboter (z. B. RMI 422 PC, 522 C, 632 C, 652 PC), basierend auf der Legacy-Cloud-API und der bewährten Logik des [ioBroker.imow](https://github.com/TA2k/ioBroker.imow)-Adapters.
+
+**Voraussetzung:** Home Assistant mit der Plattform **`lawn_mower`** (Core ab ca. 2024.1; mit **2026.4** getestet).
 
 ## Installation
-1. Kopiere den Ordner `stihl_imow` in deinen `custom_components` Ordner.
-2. Starte Home Assistant neu.
-3. Gehe zu **Einstellungen > Geraete & Dienste > Integration hinzufuegen** und suche nach **Stihl iMOW (Legacy API)**.
+
+### Über HACS (empfohlen)
+
+1. HACS → **Integrationen** → **⋮** → **Benutzerdefinierte Repositorys**
+2. Repository-URL: `https://github.com/Flonicar/stihl_imow_ha` — Kategorie **Integration**
+3. **Herunterladen** / aktualisieren, Home Assistant **neu starten**
+4. **Einstellungen → Geräte & Dienste → Integration hinzufügen** → **STIHL iMOW (Legacy API)**
+
+### Manuell
+
+1. Ordner `custom_components/stihl_imow` aus diesem Repo nach `<config>/custom_components/stihl_imow` kopieren
+2. Home Assistant neu starten
+3. Integration wie oben hinzufügen (E-Mail + Passwort des **Legacy-/klassischen** iMow-Zugangs, nicht myiMow)
+
+## Einrichtung & Optionen
+
+- Beim ersten Start meldet sich die Integration bei `oauth2.imow.stihl.com` an und liest die Mäher über `app-api-cmd-r-euwe-c8affb.azurewebsites.net` aus.
+- **Abfrageintervall:** **Einstellungen → Geräte & Dienste → STIHL iMOW (Legacy API)** → Eintrag wählen → **Konfigurieren**  
+  - Bereich **0,5–1440 Minuten** (wie ioBroker `interval`), Standard **5 Minuten**  
+  - Nach Speichern wird der Config-Entry **automatisch neu geladen**, das neue Intervall greift sofort.
+
+## Entitäten (pro Mäher)
+
+| Plattform        | Beschreibung |
+|------------------|--------------|
+| **`lawn_mower`** | Steuer-Entity mit dem **Gerätenamen** aus der API. **Aktivität** leitet sich aus `status.mainState` ab (Mähen, Dock, Fehler, Rückfahrt, …). **Attribute:** u. a. `main_state`, `extra_status` (Fehlercode bei `main_state == 1`), `status_text`, `mower_id`, `external_id`. |
+| **`sensor`**     | **Batterie** (%), **Status** (lesbarer Kurztext), **Hauptzustand** (numerischer `mainState`, Diagnose), **Nächste Mähzeit** (Zeitstempel, Diagnose), **Rohdaten JSON** (Diagnose: Zustand = Zeichenanzahl des Payloads). |
+| **`device_tracker`** | **Position** — letzte bekannte GPS-Koordinaten (`coordinateLatitude` / `coordinateLongitude`), sofern die API sie liefert. |
+
+### Steuerung (`lawn_mower`)
+
+Die Legacy-API bietet keine 1:1-Abbildung aller App-Tasten; die Integration sendet dieselben Aktionen wie der ioBroker-Adapter:
+
+| Aktion in HA | API / Verhalten |
+|--------------|-----------------|
+| **Mähen starten** (`lawn_mower.start_mowing`) | `edgeMowing` (Kantenmähen), analog früherem „Start“ beim Vacuum-Adapter. |
+| **Zur Station** (`lawn_mower.dock`) | `toDocking` (Heimfahrt), wie in der App. |
+
+Es gibt **kein** separates „Pause“-Kommando auf der Legacy-Schnittstelle in diesem Umfang; ruhende Zustände werden über `mainState` / Aktivität abgebildet.
+
+## Upgrade von Versionen vor 1.1.0
+
+- **Breaking change:** Die Steuer-Entity ist **`lawn_mower`** statt **`vacuum`** (korrekte Geräteklasse in Home Assistant).
+- **Automatisch:** Beim Start entfernt die Integration **verwaiste** `vacuum.*`-Entitäten dieses Config-Entries aus der Registry, sofern sie von `stihl_imow` stammen.
+- **Manuell prüfen:** Automatisierungen, Dashboards und Szenen von `vacuum.*` auf `lawn_mower.*` umstellen; Dienste **`lawn_mower.start_mowing`** und **`lawn_mower.dock`** verwenden.
+
+## Sensor „Rohdaten JSON“
+
+- Vereinigt Listen- und Detailantwort der API zu einem JSON wie im ioBroker-Umfeld (`.{id}.json`).
+- Home Assistant begrenzt die **Summe aller State-Attribute** auf etwa **16 KiB**. Sehr große Antworten werden daher **UTF-8-sicher gekürzt**; bei Bedarf siehst du `raw_json_truncated` und `raw_json_total_chars`.
+- Standardmäßig **aktiv**; bei Bedarf in der Entity-Registry deaktivieren.
 
 ## Bekannte Besonderheiten des RMI 652 PC
-- **Verzoegerung:** Befehle ueber Mobilfunk koennen bis zu 60 Sekunden dauern.
-- **Heimfahrt:** Die Legacy-API bietet keinen zuverlaessigen Cloud-Hard-Stop; der Dienst **Zur Station fahren** (`lawn_mower.dock`) sendet `toDocking` wie die App.
-- **User-Agent ist kritisch:** Die API reagiert empfindlich auf abweichende Header. Diese Integration setzt den User-Agent explizit nach Vorbild der funktionierenden App-/Adapter-Requests.
-- **Login-Sperre:** Bei zu vielen Fehlversuchen kann Stihl den API-Zugang temporaer (haeufig 15-30 Minuten) sperren.
+
+- **Verzögerung:** Befehle über Mobilfunk können bis zu **60 Sekunden** dauern.
+- **Heimfahrt:** Die Legacy-API bietet keinen zuverlässigen Cloud-„Hard-Stop“; **Zur Station** (`lawn_mower.dock`) sendet `toDocking` wie die App.
+- **User-Agent ist kritisch:** Die API reagiert empfindlich auf abweichende Header. Diese Integration setzt User-Agents nach Vorbild der funktionierenden App-/Adapter-Requests.
+- **Login-Sperre:** Bei zu vielen Fehlversuchen kann Stihl den API-Zugang temporär (häufig **15–30 Minuten**) sperren.
 
 ## Fehlerbehebung
-- **Invalid Auth / 401 im Log:** Nicht 20-mal neu starten. Erst 15-30 Minuten warten und dann erneut pruefen.
-- **Login schlaegt sofort fehl:** Pruefe, ob du dich im alten Portal anmelden kannst und ob dort ggf. Captcha/zus. Verifizierung ansteht.
-- **Keine Position / Sensoren leer:** Manche Felder fehlen je nach Firmware/Region zeitweise; die Entitaeten werden dennoch angelegt und aktualisiert.
-- **Polling-Intervall:** Standard 5 Minuten. Unter **Einstellungen → Geraete & Dienste → STIHL iMOW → Konfigurieren** einstellbar (0,5–1440 Minuten, wie ioBroker). Zu aggressives Polling erhoeht das Risiko fuer Sperren und instabile Authentifizierung.
+
+- **Invalid Auth / 401 im Log:** Nicht in Dauerschleife neu anmelden. **15–30 Minuten** warten, dann erneut prüfen.
+- **Login schlägt sofort fehl:** Prüfen, ob die Anmeldung im **alten** Portal klappt und ob Captcha oder zusätzliche Verifizierung ansteht.
+- **Keine Position / Sensoren leer:** Manche Felder fehlen je nach Firmware oder Region zeitweise; die Entitäten werden trotzdem angelegt und aktualisieren sich, sobald Daten da sind.
+- **Konfigurieren (Optionen) öffnet nicht:** Ab **v1.1.4** ist der Options-Flow mit **Home Assistant 2026.4+** kompatibel (kein manuelles Setzen von `config_entry` mehr). Bei älterem Integrationsstand aktualisieren.
+- **Polling:** Zu aggressives Abfragen erhöht das Risiko von Sperren und instabiler Authentifizierung — Intervall lieber konservativ wählen.
 
 ## Diagnose & Logs
-Falls die Integration nicht wie erwartet funktioniert, aktiviere das Logging in deiner `configuration.yaml`:
+
+In der `configuration.yaml`:
 
 ```yaml
 logger:
@@ -33,30 +87,35 @@ logger:
     custom_components.stihl_imow: debug
 ```
 
-Log-Muster erkennen:
+**Typische Log-Muster**
 
-- **Echte Fehlermeldung (falsche Credentials)**  
-  Beispiel: `DEBUG: Authentication failed with status 401: {"error":"invalid_grant"}`  
-  Bedeutung: E-Mail oder Passwort sind sehr wahrscheinlich falsch. Bitte zuerst im Web-Portal pruefen.
+- **Falsche Zugangsdaten**  
+  z. B. `Authentication failed with status 401: {"error":"invalid_grant"}`  
+  → E-Mail/Passwort im Legacy-Portal prüfen.
 
-- **Temporäre Sperre (Rate Limiting / Anti-Bot)**  
-  Beispiel: `DEBUG: GET /mowers/ returned 403 Forbidden` oder `401` ohne JSON-Inhalt.  
-  Bedeutung: Stihl hat die Anfragen temporaer geblockt (haeufig 15-30 Minuten).  
-  Aktion: Integration deaktivieren, 30 Minuten keine Login-/Polling-Versuche starten.
+- **Temporäre Sperre**  
+  z. B. `GET /mowers/ returned 403` oder `401` ohne erwartetes JSON  
+  → Kurz keine weiteren Login-/Polling-Versuche (siehe oben).
 
-- **Portal-Abfrage (Captcha / Zustimmung erforderlich)**  
-  Beispiel: Redirect-Schleife oder HTML-Inhalt statt JSON beim Login.  
-  Bedeutung: Im Portal ist wahrscheinlich eine manuelle Aktion noetig (Captcha, ggf. neue AGB).  
-  Aktion: Einmal manuell im Legacy-Portal anmelden, danach die Integration erneut testen.
+- **Portal / Captcha**  
+  HTML oder Redirect-Schleifen beim Login  
+  → Einmal manuell im Legacy-Portal anmelden (Captcha, AGB), danach Integration erneut testen.
 
-## Pro-Tipp fuer RMI 652 PC
-- Das C-Modul kann im Docking-Betrieb in einen stromsparenden "Schlafmodus" gehen.
-- Ein scheinbar eingefrorener Status in Home Assistant ist dann oft kein Code-Problem.
-- Der Mower meldet wieder aktiv Daten, sobald ein geplanter Maehvorgang startet oder das Geraet manuell geweckt wird.
+## Pro-Tipp (RMI 652 PC)
+
+- Das C-Modul kann im Docking-Betrieb in einen stromsparenden „Schlafmodus“ gehen.
+- Ein scheinbar eingefrorener Status in Home Assistant ist oft **kein** reines Integrationsproblem — der Mäher meldet sich wieder, wenn ein geplanter Einsatz startet oder das Gerät geweckt wird.
 
 ## Technische Hinweise
-- API-Basis: `app-api-cmd-r-euwe-c8affb.azurewebsites.net`
-- Legacy-Login: `oauth2.imow.stihl.com` (nicht myiMow)
-- HTTP-Client: `aiohttp` (asynchron)
-- Rohdaten wie im [ioBroker.imow](https://github.com/TA2k/ioBroker.imow): `GET /mowers/` (Liste), `GET /mowers/{id}/` (Detail). Wichtige Felder im Detail u. a. `status.chargeLevel`, `status.mainState`, `status.extraStatus` (Fehlerdetail), `status.online`, `status.lastSeenDate`, `coordinateLatitude`, `coordinateLongitude`, `externalId`, `smartLogic`, … — ioBroker legt das volle JSON flach ab (`json2iob`); diese Integration mappt die wichtigsten Werte auf HA-Entities.
-- Diagnose-Sensor **Rohdaten JSON:** Zustand = Zeichenanzahl; Attribut `raw_json` = merged JSON (wie ioBroker `.{id}.json`). Home Assistant erlaubt nur **~16 KiB** fuer alle Attribute zusammen — laengere Antworten werden gekappt (`raw_json_truncated`, `raw_json_total_chars`).
+
+| Thema | Details |
+|-------|---------|
+| API-Basis | `https://app-api-cmd-r-euwe-c8affb.azurewebsites.net` |
+| Legacy-Login | `oauth2.imow.stihl.com` (nicht myiMow) |
+| HTTP-Client | `aiohttp` (asynchron); optional robuster DNS über `TCPConnector`/`ThreadedResolver` statt Standard-Resolver (siehe Changelog v1.0.4) |
+| API-Aufrufe | `GET /mowers/` (Liste), `GET /mowers/{id}/` (Detail) — wichtige Felder u. a. `status.chargeLevel`, `status.mainState`, `status.extraStatus`, `status.online`, `status.lastSeenDate`, Koordinaten, `externalId`, … |
+| Mapping | ioBroker legt JSON flach ab (`json2iob`); diese Integration mappt die wichtigsten Werte auf die oben genannten HA-Entitäten. |
+
+## Changelog
+
+Ausführliche Versionsnotizen: [`CHANGELOG.md`](CHANGELOG.md).
