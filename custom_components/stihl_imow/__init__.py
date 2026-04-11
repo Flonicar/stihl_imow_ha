@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from datetime import timedelta
 
 import aiohttp
 from homeassistant.config_entries import ConfigEntry
@@ -15,7 +16,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
 from .api import ImowLegacyApiClient, create_imow_client_session
-from .const import CONF_EMAIL, DOMAIN, PLATFORMS
+from .const import (
+    CONF_EMAIL,
+    CONF_POLL_INTERVAL,
+    DEFAULT_POLL_INTERVAL_MINUTES,
+    DOMAIN,
+    PLATFORMS,
+)
 from .coordinator import ImowDataCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -51,6 +58,16 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     return True
 
 
+def poll_interval_from_entry(entry: ConfigEntry) -> timedelta:
+    """Polling-Intervall aus den Entry-Optionen (Minuten)."""
+    minutes = float(entry.options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL_MINUTES))
+    return timedelta(minutes=minutes)
+
+
+async def _async_reload_on_options(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Setzt den Config Entry auf."""
     session = create_imow_client_session()
@@ -64,7 +81,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN]["logger"] = _LOGGER
 
-    coordinator = ImowDataCoordinator(hass, api)
+    coordinator = ImowDataCoordinator(
+        hass, api, update_interval=poll_interval_from_entry(entry)
+    )
     try:
         await coordinator.async_config_entry_first_refresh()
     except Exception:
@@ -75,6 +94,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN][entry.entry_id] = runtime
 
     _purge_legacy_vacuum_entities(hass, entry)
+
+    entry.async_on_unload(entry.add_update_listener(_async_reload_on_options))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

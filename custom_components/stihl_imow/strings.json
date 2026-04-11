@@ -17,5 +17,16 @@
     "abort": {
       "already_configured": "Dieses Konto ist bereits konfiguriert"
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "STIHL iMOW Einstellungen",
+        "description": "Abfrageintervall in Minuten (wie im ioBroker-Adapter). Zu kurze Intervalle erhoehen Last und koennen STIHL-Sperren beguenstigen (siehe README).",
+        "data": {
+          "poll_interval": "Aktualisierungsintervall (Minuten)"
+        }
+      }
+    }
   }
 }

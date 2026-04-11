@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.1.3] - 2026-04-11
+- **Optionen:** Abfrageintervall in Minuten konfigurierbar (wie ioBroker `interval`, Minimum 0.5, Maximum 1440). Einstellungen: Integration **STIHL iMOW** → **Konfigurieren**. Nach Speichern wird die Integration neu geladen.
+
 ## [1.1.2] - 2026-04-11
 - **Rohdaten JSON:** Attribut `raw_json` wurde von Home Assistant verworfen, wenn alle Attribute (als JSON) **> ca. 16 KiB** sind. Integration kuerzt jetzt UTF-8-sicher und prueft `json.dumps`-Groesse; bei Bedarf `raw_json_truncated` / `raw_json_total_chars`. Sensor ist wieder **standardmaessig aktiv**.
 - Beim Start werden **verwaiste `vacuum.*`-Entitaeten** dieser Config-Entry entfernt (Nachzug von vor v1.1.0); Steuerung bleibt `lawn_mower`.

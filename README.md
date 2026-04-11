@@ -1,7 +1,7 @@
 # Stihl iMow Legacy für Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
-![Version](https://img.shields.io/badge/version-1.1.2-blue.svg)
+![Version](https://img.shields.io/badge/version-1.1.3-blue.svg)
 [![Community Forum](https://img.shields.io/badge/community-forum-brightgreen.svg)](https://community.home-assistant.io/)
 
 Eine Home Assistant Integration für ältere Stihl iMow Mähroboter (RMI 422 PC, 522 C, 632 C, 652 PC), basierend auf der bewährten Logik des ioBroker.imow Adapters.
@@ -21,7 +21,7 @@ Eine Home Assistant Integration für ältere Stihl iMow Mähroboter (RMI 422 PC,
 - **Invalid Auth / 401 im Log:** Nicht 20-mal neu starten. Erst 15-30 Minuten warten und dann erneut pruefen.
 - **Login schlaegt sofort fehl:** Pruefe, ob du dich im alten Portal anmelden kannst und ob dort ggf. Captcha/zus. Verifizierung ansteht.
 - **Keine Position / Sensoren leer:** Manche Felder fehlen je nach Firmware/Region zeitweise; die Entitaeten werden dennoch angelegt und aktualisiert.
-- **Polling-Intervall:** Standard sind 5 Minuten. Zu aggressives Polling erhoeht das Risiko fuer Sperren und instabile Authentifizierung.
+- **Polling-Intervall:** Standard 5 Minuten. Unter **Einstellungen → Geraete & Dienste → STIHL iMOW → Konfigurieren** einstellbar (0,5–1440 Minuten, wie ioBroker). Zu aggressives Polling erhoeht das Risiko fuer Sperren und instabile Authentifizierung.
 
 ## Diagnose & Logs
 Falls die Integration nicht wie erwartet funktioniert, aktiviere das Logging in deiner `configuration.yaml`:

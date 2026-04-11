@@ -158,12 +158,18 @@ class ImowMowerData:
 class ImowDataCoordinator(DataUpdateCoordinator[dict[str, ImowMowerData]]):
     """Koordiniert Polling fuer alle iMOW Geraete."""
 
-    def __init__(self, hass: HomeAssistant, api: ImowLegacyApiClient) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        api: ImowLegacyApiClient,
+        *,
+        update_interval: timedelta | None = None,
+    ) -> None:
         super().__init__(
             hass,
             logger=hass.data[DOMAIN]["logger"],
             name="stihl_imow_legacy",
-            update_interval=DEFAULT_POLL_INTERVAL,
+            update_interval=update_interval or DEFAULT_POLL_INTERVAL,
         )
         self.api = api
 

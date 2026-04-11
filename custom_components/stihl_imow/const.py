@@ -30,8 +30,13 @@ LEGACY_MAIN_STATE_TEXT: dict[int, str] = {
 }
 
 CONF_EMAIL = "email"
+CONF_POLL_INTERVAL = "poll_interval"
 
-DEFAULT_POLL_INTERVAL = timedelta(minutes=5)
+# Abfrageintervall in Minuten (wie ioBroker-Adapter, Minimum 0.5).
+MIN_POLL_INTERVAL_MINUTES = 0.5
+MAX_POLL_INTERVAL_MINUTES = 1440.0
+DEFAULT_POLL_INTERVAL_MINUTES = 5.0
+DEFAULT_POLL_INTERVAL = timedelta(minutes=DEFAULT_POLL_INTERVAL_MINUTES)
 
 OAUTH_AUTHORIZATION_URL = (
     "https://oauth2.imow.stihl.com/authorization/"
