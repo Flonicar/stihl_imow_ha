@@ -6,7 +6,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable
 
-from homeassistant.components.sensor import SensorEntity, SensorEntityDescription
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorEntityDescription,
+)
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory, PERCENTAGE
 from homeassistant.core import HomeAssistant
@@ -28,6 +32,7 @@ SENSOR_TYPES: tuple[ImowSensorDescription, ...] = (
     ImowSensorDescription(
         key="battery",
         name="Batterie",
+        device_class=SensorDeviceClass.BATTERY,
         native_unit_of_measurement=PERCENTAGE,
         value_fn=lambda mower: mower.battery_level,
     ),
@@ -37,9 +42,16 @@ SENSOR_TYPES: tuple[ImowSensorDescription, ...] = (
         value_fn=lambda mower: mower.status_text,
     ),
     ImowSensorDescription(
+        key="main_state",
+        name="Hauptzustand",
+        native_unit_of_measurement=None,
+        value_fn=lambda mower: mower.main_state,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    ImowSensorDescription(
         key="next_mowing_time",
         name="Naechste Maehzeit",
-        device_class="timestamp",
+        device_class=SensorDeviceClass.TIMESTAMP,
         value_fn=lambda mower: mower.next_mowing_time,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),

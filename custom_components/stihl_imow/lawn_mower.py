@@ -1,13 +1,13 @@
-"""Vacuum Entity fuer STIHL iMOW Legacy."""
+"""Rasenmaeher-Entity (LawnMower) fuer STIHL iMOW Legacy."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.vacuum import (
-    StateVacuumEntity,
-    VacuumActivity,
-    VacuumEntityFeature,
+from homeassistant.components.lawn_mower import (
+    LawnMowerActivity,
+    LawnMowerEntity,
+    LawnMowerEntityFeature,
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -20,6 +20,22 @@ from .const import DOMAIN
 from .coordinator import ImowDataCoordinator, ImowMowerData
 
 
+def _activity_from_main_state(main_state: int | None) -> LawnMowerActivity | None:
+    if main_state is None:
+        return None
+    if main_state == 1:
+        return LawnMowerActivity.ERROR
+    if main_state in (6, 7):
+        return LawnMowerActivity.DOCKED
+    if main_state == 5:
+        return LawnMowerActivity.MOWING
+    if main_state == 11:
+        return LawnMowerActivity.RETURNING
+    if main_state in (0, 2, 3, 4, 8, 9, 10, 12, 13, 14):
+        return LawnMowerActivity.PAUSED
+    return LawnMowerActivity.PAUSED
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -28,24 +44,27 @@ async def async_setup_entry(
     runtime: ImowRuntimeData = hass.data[DOMAIN][entry.entry_id]
     coordinator = runtime.coordinator
     entities = [
-        ImowVacuumEntity(coordinator, runtime, mower_id)
+        ImowLawnMowerEntity(coordinator, runtime, mower_id)
         for mower_id in coordinator.data
     ]
     async_add_entities(entities)
 
 
-class ImowVacuumEntity(CoordinatorEntity[ImowDataCoordinator], StateVacuumEntity):
-    """Steuerbares Vacuum Device fuer einen Mower."""
+class ImowLawnMowerEntity(CoordinatorEntity[ImowDataCoordinator], LawnMowerEntity):
+    """Steuerung wie in der Legacy-App: Kantenmaehen, Heimfahrt (kein echtes Pause-Kommando)."""
 
-    _attr_supported_features = (
-        VacuumEntityFeature.START | VacuumEntityFeature.STOP | VacuumEntityFeature.RETURN_HOME
-    )
+    _attr_supported_features = LawnMowerEntityFeature.START_MOWING | LawnMowerEntityFeature.DOCK
 
-    def __init__(self, coordinator: ImowDataCoordinator, runtime: ImowRuntimeData, mower_id: str) -> None:
+    def __init__(
+        self,
+        coordinator: ImowDataCoordinator,
+        runtime: ImowRuntimeData,
+        mower_id: str,
+    ) -> None:
         super().__init__(coordinator)
         self._runtime = runtime
         self._mower_id = mower_id
-        self._attr_unique_id = f"{mower_id}_vacuum"
+        self._attr_unique_id = f"{mower_id}_lawn_mower"
 
     @property
     def _mower(self) -> ImowMowerData:
@@ -53,7 +72,7 @@ class ImowVacuumEntity(CoordinatorEntity[ImowDataCoordinator], StateVacuumEntity
 
     @property
     def name(self) -> str | None:
-        return f"{self._mower.name} Vacuum"
+        return self._mower.name
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -69,38 +88,28 @@ class ImowVacuumEntity(CoordinatorEntity[ImowDataCoordinator], StateVacuumEntity
         return self._mower_id in self.coordinator.data
 
     @property
-    def activity(self) -> VacuumActivity | None:
-        """HA 2026.4+: Zustand ueber VacuumActivity statt STATE_* aus homeassistant.const."""
-        status = (self._mower.status_text or "").lower()
-        if "dock" in status:
-            return VacuumActivity.DOCKED
-        if "return" in status or "home" in status:
-            return VacuumActivity.RETURNING
-        if any(x in status for x in ("mow", "cut", "mähen", "maehen", "edge")):
-            return VacuumActivity.CLEANING
-        return VacuumActivity.IDLE
+    def activity(self) -> LawnMowerActivity | None:
+        return _activity_from_main_state(self._mower.main_state)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return {
             "mower_id": self._mower_id,
             "external_id": self._mower.external_id,
+            "main_state": self._mower.main_state,
+            "extra_status": self._mower.extra_status,
             "status_text": self._mower.status_text,
         }
 
-    async def async_start(self) -> None:
-        """Startet Maehvorgang ueber edgeMowing."""
+    async def async_start_mowing(self) -> None:
+        """Startet Kantenmaehen (edgeMowing), analog ioBroker / alter Vacuum-Start."""
         if not self._mower.external_id:
             return
         await self._runtime.api.async_send_mower_action(self._mower.external_id, "edgeMowing")
         await self.coordinator.async_request_refresh()
 
-    async def async_stop(self, **kwargs: Any) -> None:
-        """Legacy-Stop: sendet toDocking statt Hard-Stop auf der Flaeche."""
-        await self.async_return_to_base(**kwargs)
-
-    async def async_return_to_base(self, **kwargs: Any) -> None:
-        """Sendet toDocking."""
+    async def async_dock(self) -> None:
+        """Heimfahrt zur Ladestation (toDocking)."""
         if not self._mower.external_id:
             return
         await self._runtime.api.async_send_mower_action(self._mower.external_id, "toDocking")

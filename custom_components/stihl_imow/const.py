@@ -4,7 +4,27 @@ from datetime import timedelta
 
 DOMAIN = "stihl_imow"
 
-PLATFORMS = ["sensor", "vacuum", "device_tracker"]
+PLATFORMS = ["sensor", "lawn_mower", "device_tracker"]
+
+# Hauptzustaende status["mainState"] (Legacy), Kurztexte wie im STIHL-/imow-webapi-Kontext.
+# Bei mainState==1 steht die Fehlerart in status["extraStatus"] (sehr viele Codes moeglich).
+LEGACY_MAIN_STATE_TEXT: dict[int, str] = {
+    0: "Ruhezustand",
+    1: "Fehler",
+    2: "Ruhezustand",
+    3: "Ruhezustand",
+    4: "Ruhezustand",
+    5: "Am Mähen",
+    6: "Im Dock",
+    7: "Laden",
+    8: "Ruhezustand",
+    9: "Ruhezustand",
+    10: "Ruhezustand",
+    11: "Unterwegs",
+    12: "Ruhezustand",
+    13: "Ruhezustand",
+    14: "Ruhezustand",
+}
 
 CONF_EMAIL = "email"
 

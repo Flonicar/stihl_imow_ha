@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.0] - 2026-04-11
+- **Breaking:** Steuer-Entity wechselt von `vacuum` auf `lawn_mower` (korrekte Geraeteklasse in Home Assistant). Alte `vacuum.*`-Entitaeten ggf. manuell loeschen; Automatisierungen auf `lawn_mower.*` und Dienste `lawn_mower.start_mowing` / `lawn_mower.dock` umstellen.
+- **Datenpfade Legacy-API:** Batterie aus `status.chargeLevel`, Status aus `status.mainState` / `status.extraStatus` (Fehler) bzw. Kurztexte wie im ioBroker-/imow-webapi-Umfeld; GPS aus `coordinateLatitude` / `coordinateLongitude`. Behebt zuvor leere Sensoren.
+- Zusaetzlicher Diagnose-Sensor **Hauptzustand** (numerischer `mainState`).
+- Rasenmaeher: Attribute `main_state`, `extra_status`, `status_text` an der `lawn_mower`-Entity.
+
 ## [1.0.7] - 2026-04-11
 - OAuth: Login-Formular wird wieder immer ueber `GET /authorization/` mit Redirect-Follow geladen (wie vor v1.0.5). Wenn der erste 302 nur auf `/authentication/` ohne `authorizationRedirectUrl` zeigt, fehlte der Client-Kontext und STIHL antwortete nach dem POST mit `unauthorized_client: Invalid client id`.
 

@@ -1,7 +1,7 @@
 # Stihl iMow Legacy für Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
-![Version](https://img.shields.io/badge/version-1.0.1-blue.svg)
+![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)
 [![Community Forum](https://img.shields.io/badge/community-forum-brightgreen.svg)](https://community.home-assistant.io/)
 
 Eine Home Assistant Integration für ältere Stihl iMow Mähroboter (RMI 422 PC, 522 C, 632 C, 652 PC), basierend auf der bewährten Logik des ioBroker.imow Adapters.
@@ -13,7 +13,7 @@ Eine Home Assistant Integration für ältere Stihl iMow Mähroboter (RMI 422 PC,
 
 ## Bekannte Besonderheiten des RMI 652 PC
 - **Verzoegerung:** Befehle ueber Mobilfunk koennen bis zu 60 Sekunden dauern.
-- **Stop-Befehl:** Da die Legacy-API keinen zuverlaessigen Cloud-Hard-Stop fuer die alte Generation bietet, loest `Stop` in Home Assistant die Heimfahrt (`toDocking`) aus.
+- **Heimfahrt:** Die Legacy-API bietet keinen zuverlaessigen Cloud-Hard-Stop; der Dienst **Zur Station fahren** (`lawn_mower.dock`) sendet `toDocking` wie die App.
 - **User-Agent ist kritisch:** Die API reagiert empfindlich auf abweichende Header. Diese Integration setzt den User-Agent explizit nach Vorbild der funktionierenden App-/Adapter-Requests.
 - **Login-Sperre:** Bei zu vielen Fehlversuchen kann Stihl den API-Zugang temporaer (haeufig 15-30 Minuten) sperren.
 
@@ -58,3 +58,4 @@ Log-Muster erkennen:
 - API-Basis: `app-api-cmd-r-euwe-c8affb.azurewebsites.net`
 - Legacy-Login: `oauth2.imow.stihl.com` (nicht myiMow)
 - HTTP-Client: `aiohttp` (asynchron)
+- Rohdaten wie im [ioBroker.imow](https://github.com/TA2k/ioBroker.imow): `GET /mowers/` (Liste), `GET /mowers/{id}/` (Detail). Wichtige Felder im Detail u. a. `status.chargeLevel`, `status.mainState`, `status.extraStatus` (Fehlerdetail), `status.online`, `status.lastSeenDate`, `coordinateLatitude`, `coordinateLongitude`, `externalId`, `smartLogic`, … — ioBroker legt das volle JSON flach ab (`json2iob`); diese Integration mappt die wichtigsten Werte auf HA-Entities.
