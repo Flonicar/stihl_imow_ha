@@ -6,10 +6,10 @@ import logging
 from collections.abc import Mapping
 from html.parser import HTMLParser
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urljoin, urlparse, unquote
 
 import aiohttp
-from aiohttp.client_exceptions import ClientResponseError
+from aiohttp.client_exceptions import ClientError, ClientResponseError
 
 from .const import API_BASE_URL, LEGACY_HEADERS, LOGIN_HEADERS, OAUTH_AUTHENTICATE_URL, OAUTH_AUTHORIZATION_URL
 
@@ -111,7 +111,7 @@ class ImowLegacyApiClient:
             _LOGGER.error("Login failed: no redirect location after authenticate POST")
             raise RuntimeError("Login fehlgeschlagen: Keine Redirect-Location mit Token erhalten")
 
-        token = self._extract_access_token(location)
+        token = await self._follow_auth_redirects_to_token(location)
         if not token:
             _LOGGER.error("Login failed: redirect present but access token missing")
             raise RuntimeError("Login fehlgeschlagen: access_token nicht gefunden")
@@ -222,11 +222,85 @@ class ImowLegacyApiClient:
             resp.raise_for_status()
             return None
 
+    def _normalize_redirect_url(self, location: str, base: str = "https://oauth2.imow.stihl.com") -> str:
+        """Macht relative Location-Header zu absoluten URLs."""
+        loc = unquote(location.strip())
+        if loc.startswith("//"):
+            return "https:" + loc
+        parsed = urlparse(loc)
+        if parsed.scheme:
+            return loc
+        return urljoin(base.rstrip("/") + "/", loc.lstrip("/"))
+
+    async def _follow_auth_redirects_to_token(self, start_location: str) -> str | None:
+        """Folgt OAuth-Redirect-Kette bis stihl-imow-ios:// oder access_token in Fragment/Query."""
+        url = self._normalize_redirect_url(start_location)
+        visited: set[str] = set()
+        for step in range(20):
+            err = self._extract_oauth_error(url)
+            if err:
+                _LOGGER.error("OAuth error in redirect: %s", err)
+                return None
+
+            token = self._extract_access_token(url)
+            if token:
+                return token
+
+            parsed = urlparse(url)
+            if parsed.scheme and parsed.scheme not in ("http", "https"):
+                return self._extract_access_token(url)
+
+            dedupe_key = url.split("#", 1)[0]
+            if dedupe_key in visited:
+                _LOGGER.debug("Redirect loop detected, stopping at step %s", step)
+                break
+            visited.add(dedupe_key)
+
+            _LOGGER.debug("Following auth redirect step %s", step)
+            try:
+                async with self._session.get(
+                    url,
+                    headers=LOGIN_HEADERS,
+                    allow_redirects=False,
+                ) as resp:
+                    if 300 <= resp.status < 400:
+                        loc = resp.headers.get("Location")
+                        if not loc:
+                            return None
+                        url = self._normalize_redirect_url(loc)
+                        continue
+                    if resp.status == 200:
+                        text = await resp.text()
+                        meta = self._extract_location_from_html_meta(text)
+                        if meta:
+                            url = self._normalize_redirect_url(meta)
+                            continue
+                    resp.raise_for_status()
+            except (ClientResponseError, ClientError) as exc:
+                _LOGGER.debug("Redirect follow request failed: %s", exc)
+                break
+
+        return None
+
+    def _extract_oauth_error(self, location: str) -> str | None:
+        """Liest error/error_description aus Redirect-URL (Login abgelehnt)."""
+        parsed = urlparse(location)
+        for part in (parsed.fragment, parsed.query):
+            if not part:
+                continue
+            qs = parse_qs(part)
+            if "error" in qs:
+                desc = (qs.get("error_description") or [""])[0]
+                err = (qs.get("error") or [""])[0]
+                return f"{err}: {desc}" if desc else err
+        return None
+
     def _extract_access_token(self, location: str) -> str | None:
         """Extrahiert access_token aus URL-Fragment oder Query."""
-        parsed = urlparse(location)
-        fragment_values = parse_qs(parsed.fragment)
-        query_values = parse_qs(parsed.query)
+        loc = unquote(location)
+        parsed = urlparse(loc)
+        fragment_values = parse_qs(parsed.fragment, keep_blank_values=False)
+        query_values = parse_qs(parsed.query, keep_blank_values=False)
         token = fragment_values.get("access_token", [None])[0]
         if token:
             return token

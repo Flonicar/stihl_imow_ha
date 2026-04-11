@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.0.2] - 2026-04-06
+- OAuth-Login: Redirect-Kette nach dem Formular-POST manuell verfolgen (relative `Location`, Zwischen-Redirects, Meta-Refresh), bis `access_token` im Fragment oder in der Query steht; OAuth-Fehler aus der URL werden geloggt.
+
 ## [1.0.1] - 2026-04-06
 - Verbessertes Debug-Logging für den Authentifizierungs-Prozess und den DataUpdateCoordinator hinzugefügt.
 
